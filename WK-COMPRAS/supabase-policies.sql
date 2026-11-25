@@ -163,7 +163,7 @@ with check (public.is_active_member());
 create policy cargas_boleto_update_owner_or_admin
 on public.cargas_boleto
 for update
-using (public.is_admin_user() or public.is_row_owner(created_by))
+using (public.is_admin_user() or public.is_row_owner(created_by) or (created_by is null and public.is_active_member()))
 with check (public.is_admin_user() or public.is_row_owner(created_by));
 
  drop policy if exists cargas_boleto_delete_admin_only on public.cargas_boleto;
@@ -189,7 +189,7 @@ with check (public.is_active_member());
 create policy creditos_fornecedor_update_owner_or_admin
 on public.creditos_fornecedor
 for update
-using (public.is_admin_user() or public.is_row_owner(created_by))
+using (public.is_admin_user() or public.is_row_owner(created_by) or (created_by is null and public.is_active_member()))
 with check (public.is_admin_user() or public.is_row_owner(created_by));
 
  drop policy if exists creditos_fornecedor_delete_admin_only on public.creditos_fornecedor;

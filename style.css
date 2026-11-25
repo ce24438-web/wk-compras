@@ -925,9 +925,9 @@ h1 {
 }
 
 .preenchimento-spacer-row td {
-	height: 18px;
-	padding: 0;
-	background: transparent;
+	height: 26px;
+	padding: 0 !important;
+	background: transparent !important;
 	border: 0;
 }
 

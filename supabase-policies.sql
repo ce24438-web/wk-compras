@@ -45,6 +45,13 @@ $$;
 alter table public.profiles enable row level security;
 alter table public.unidades enable row level security;
 alter table public.frota enable row level security;
+alter table public.referencias_compras enable row level security;
+alter table public.fechamentos_compras enable row level security;
+alter table public.referencias_compras_itens enable row level security;
+alter table public.referencias_unidades enable row level security;
+alter table public.referencias_produtos enable row level security;
+alter table public.referencias_distribuidores enable row level security;
+alter table public.referencias_bases enable row level security;
 alter table public.cargas_principais enable row level security;
 alter table public.cargas_boleto enable row level security;
 alter table public.creditos_fornecedor enable row level security;
@@ -120,6 +127,67 @@ on public.frota
 for delete
 using (public.is_admin_user());
 
+-- REFERÊNCIAS DE COMPRAS
+drop policy if exists referencias_compras_select_members on public.referencias_compras;
+create policy referencias_compras_select_members
+on public.referencias_compras
+for select
+using (public.is_active_member());
+
+drop policy if exists referencias_compras_insert_admin_only on public.referencias_compras;
+create policy referencias_compras_insert_admin_only
+on public.referencias_compras
+for insert
+with check (public.is_admin_user());
+
+drop policy if exists referencias_compras_update_admin_only on public.referencias_compras;
+create policy referencias_compras_update_admin_only
+on public.referencias_compras
+for update
+using (public.is_admin_user())
+with check (public.is_admin_user());
+
+drop policy if exists referencias_compras_delete_admin_only on public.referencias_compras;
+create policy referencias_compras_delete_admin_only
+on public.referencias_compras
+for delete
+using (public.is_admin_user());
+
+drop policy if exists fechamentos_compras_select_members on public.fechamentos_compras;
+create policy fechamentos_compras_select_members on public.fechamentos_compras for select using (public.is_active_member());
+drop policy if exists fechamentos_compras_insert_admin on public.fechamentos_compras;
+create policy fechamentos_compras_insert_admin on public.fechamentos_compras for insert with check (public.is_admin_user());
+drop policy if exists fechamentos_compras_update_admin on public.fechamentos_compras;
+create policy fechamentos_compras_update_admin on public.fechamentos_compras for update using (public.is_admin_user()) with check (public.is_admin_user());
+drop policy if exists fechamentos_compras_delete_admin on public.fechamentos_compras;
+create policy fechamentos_compras_delete_admin on public.fechamentos_compras for delete using (public.is_admin_user());
+
+drop policy if exists referencias_compras_itens_select_members on public.referencias_compras_itens;
+create policy referencias_compras_itens_select_members on public.referencias_compras_itens for select using (public.is_active_member());
+drop policy if exists referencias_compras_itens_insert_admin on public.referencias_compras_itens;
+create policy referencias_compras_itens_insert_admin on public.referencias_compras_itens for insert with check (public.is_admin_user());
+drop policy if exists referencias_compras_itens_update_admin on public.referencias_compras_itens;
+create policy referencias_compras_itens_update_admin on public.referencias_compras_itens for update using (public.is_admin_user()) with check (public.is_admin_user());
+drop policy if exists referencias_compras_itens_delete_admin on public.referencias_compras_itens;
+create policy referencias_compras_itens_delete_admin on public.referencias_compras_itens for delete using (public.is_admin_user());
+
+drop policy if exists referencias_unidades_select_members on public.referencias_unidades;
+create policy referencias_unidades_select_members on public.referencias_unidades for select using (public.is_active_member());
+drop policy if exists referencias_unidades_write_admin on public.referencias_unidades;
+create policy referencias_unidades_write_admin on public.referencias_unidades for all using (public.is_admin_user()) with check (public.is_admin_user());
+drop policy if exists referencias_produtos_select_members on public.referencias_produtos;
+create policy referencias_produtos_select_members on public.referencias_produtos for select using (public.is_active_member());
+drop policy if exists referencias_produtos_write_admin on public.referencias_produtos;
+create policy referencias_produtos_write_admin on public.referencias_produtos for all using (public.is_admin_user()) with check (public.is_admin_user());
+drop policy if exists referencias_distribuidores_select_members on public.referencias_distribuidores;
+create policy referencias_distribuidores_select_members on public.referencias_distribuidores for select using (public.is_active_member());
+drop policy if exists referencias_distribuidores_write_admin on public.referencias_distribuidores;
+create policy referencias_distribuidores_write_admin on public.referencias_distribuidores for all using (public.is_admin_user()) with check (public.is_admin_user());
+drop policy if exists referencias_bases_select_members on public.referencias_bases;
+create policy referencias_bases_select_members on public.referencias_bases for select using (public.is_active_member());
+drop policy if exists referencias_bases_write_admin on public.referencias_bases;
+create policy referencias_bases_write_admin on public.referencias_bases for all using (public.is_admin_user()) with check (public.is_admin_user());
+
 -- CARGAS PRINCIPAIS
  drop policy if exists cargas_principais_select_members on public.cargas_principais;
 create policy cargas_principais_select_members
@@ -163,7 +231,7 @@ with check (public.is_active_member());
 create policy cargas_boleto_update_owner_or_admin
 on public.cargas_boleto
 for update
-using (public.is_admin_user() or public.is_row_owner(created_by))
+using (public.is_admin_user() or public.is_row_owner(created_by) or (created_by is null and public.is_active_member()))
 with check (public.is_admin_user() or public.is_row_owner(created_by));
 
  drop policy if exists cargas_boleto_delete_admin_only on public.cargas_boleto;
@@ -189,7 +257,7 @@ with check (public.is_active_member());
 create policy creditos_fornecedor_update_owner_or_admin
 on public.creditos_fornecedor
 for update
-using (public.is_admin_user() or public.is_row_owner(created_by))
+using (public.is_admin_user() or public.is_row_owner(created_by) or (created_by is null and public.is_active_member()))
 with check (public.is_admin_user() or public.is_row_owner(created_by));
 
  drop policy if exists creditos_fornecedor_delete_admin_only on public.creditos_fornecedor;

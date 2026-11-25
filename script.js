@@ -35,6 +35,10 @@ const MOTORISTA_ALIASES = {
 	'marcio': {
 		nome: 'MARCIO DENIS DA SILVA',
 		cpf: '711.178.571-15'
+	},
+	'santana': {
+		nome: 'WANDERSON SANTANA DE OLIVEIRA',
+		cpf: '023.442.811-26'
 	}
 };
 
@@ -229,12 +233,9 @@ class WKComprasUtils {
 		return WKComprasUtils.formatDecimalLocale(s);
 	}
 
-	static extractFirstTwoNames(value) {
+	static extractMotoristaName(value) {
 		const raw = String(value ?? '').trim();
-		if (!raw) return '';
-		const names = raw.split(/\s+/).filter(Boolean);
-		if (names.length <= 2) return names.join(' ');
-		return `${names[0]} ${names[1]}`;
+		return raw.replace(/\s+/g, ' ');
 	}
 
 	static excelSerialToDate(serial) {
@@ -1894,8 +1895,8 @@ function formatNumberFromDecimalString(s) {
 	return WKComprasUtils.formatNumber(s);
 }
 
-function extractFirstTwoNames(value) {
-	return WKComprasUtils.extractFirstTwoNames(value);
+function extractMotoristaName(value) {
+	return WKComprasUtils.extractMotoristaName(value);
 }
 
 function adicionarCarga() {
@@ -2264,11 +2265,11 @@ function importarPlanilha() {
 
 				if (String(volume).trim() === '' || String(valor).trim() === '') {
 					skipped++;
-					if (sample.length < 5) sample.push({ row: rowIndex+1, parsed: { unidade, distribuidora, motorista: extractFirstTwoNames(motoristaRaw), produto, volume, valor }, raw: row });
+					if (sample.length < 5) sample.push({ row: rowIndex+1, parsed: { unidade, distribuidora, motorista: extractMotoristaName(motoristaRaw), produto, volume, valor }, raw: row });
 					return;
 				}
 
-				adicionarCargaComDados(String(unidade), dataImport, '', String(distribuidora), extractFirstTwoNames(motoristaRaw), String(produto), String(volume), String(valor), false);
+				adicionarCargaComDados(String(unidade), dataImport, '', String(distribuidora), extractMotoristaName(motoristaRaw), String(produto), String(volume), String(valor), false);
 				added++;
 			});
 
@@ -2401,7 +2402,7 @@ function isPartialDriverNameMatch(inputName, fleetName) {
 	return inputTokens.every(token => fleetTokens.includes(token));
 }
 
-function findMotoristaForPreenchimento(motorista) {
+function findMotoristaForPreenchimento(motorista, placa = '') {
 	const nameNorm = normalizeLookupText(motorista);
 	const activeFleet = frota.filter(item => item.ativo !== false);
 	const alias = MOTORISTA_ALIASES[nameNorm];
@@ -2419,6 +2420,12 @@ function findMotoristaForPreenchimento(motorista) {
 	const byPartialName = nameNorm
 		? activeFleet.filter(item => isPartialDriverNameMatch(motorista, item.motoristaNome))
 		: [];
+	const byVehicle = normalizeLookupText(placa)
+		? activeFleet.filter(item => normalizeLookupText(item.veiculo) === normalizeLookupText(placa))
+		: [];
+	const byNameAndVehicle = byVehicle.filter(item =>
+		isPartialDriverNameMatch(motorista, item.motoristaNome)
+	);
 
 	const uniqueDriverByCpf = matches => {
 		const withCpf = matches.filter(item => normalizeLookupText(item.motoristaCpf));
@@ -2428,6 +2435,7 @@ function findMotoristaForPreenchimento(motorista) {
 
 	return uniqueDriverByCpf(byName)
 		|| uniqueDriverByCpf(byPartialName)
+		|| (byNameAndVehicle.length === 1 ? byNameAndVehicle[0] : null)
 		|| (byName.length === 1 ? byName[0] : null)
 		|| (byPartialName.length === 1 ? byPartialName[0] : null);
 }
@@ -2456,6 +2464,16 @@ function renderPreenchimentoTable() {
 	selectAll.type = 'checkbox';
 	selectAll.setAttribute('aria-label', 'Selecionar todas as linhas exibidas');
 	const filteredRows = obterLinhasFiltradasPreenchimento();
+	const rowsWithDriverSeparators = [];
+	let previousDisplayedDriver = '';
+	filteredRows.forEach(item => {
+		const currentDriver = normalizeLookupText(item.row.MOTORISTA || '');
+		if (rowsWithDriverSeparators.length && currentDriver && previousDisplayedDriver && currentDriver !== previousDisplayedDriver) {
+			rowsWithDriverSeparators.push({ row: { __spacer: true }, rowIndex: -1 });
+		}
+		rowsWithDriverSeparators.push(item);
+		if (currentDriver) previousDisplayedDriver = currentDriver;
+	});
 	selectAll.checked = filteredRows.length > 0 && filteredRows.every(({ rowIndex }) => preenchimentoLinhasSelecionadas.has(rowIndex));
 	selectAll.addEventListener('change', event => selecionarLinhasPreenchimentoVisiveis(event.currentTarget.checked));
 	selectAllCell.appendChild(selectAll);
@@ -2465,7 +2483,7 @@ function renderPreenchimentoTable() {
 		cell.textContent = header;
 		headerRow.appendChild(cell);
 	});
-	filteredRows.slice(0, 100).forEach(({ row, rowIndex }) => {
+	rowsWithDriverSeparators.slice(0, 100).forEach(({ row, rowIndex }) => {
 		if (row.__spacer) {
 			const spacerRow = tbody.insertRow();
 			spacerRow.className = 'preenchimento-spacer-row';
@@ -2774,8 +2792,8 @@ function importarPreenchimentoAutomatico() {
 				const produto = getPreenchimentoValue(row, produtoHeader);
 				const cnpj = getPreenchimentoValue(row, cnpjHeader);
 				const referencia = findReferenciaCompra(unidade, produto, cnpj);
-				const motoristaItem = findMotoristaForPreenchimento(motorista);
 				const cavaloItem = findCavaloForPreenchimento(placa);
+				const motoristaItem = findMotoristaForPreenchimento(motorista, cavaloItem?.veiculo || placa);
 				if ((motorista && !motoristaItem) || (placa && !cavaloItem)) unmatched++;
 				const output = {};
 				outputHeaders.forEach(field => {

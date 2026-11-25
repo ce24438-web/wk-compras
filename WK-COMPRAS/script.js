@@ -20,6 +20,9 @@ let wkSupabaseAuthInitialized = false;
 let wkRemoteHydrating = false;
 let wkRemoteSyncTimer = null;
 let wkRemoteReloadTimer = null;
+let wkRemoteSyncPending = false;
+let wkRemoteSyncInFlight = false;
+let wkRemoteReloadPending = false;
 let wkUnitLookup = [];
 
 const wkSupabaseClient = window.WK_SUPABASE_CLIENT || null;
@@ -671,7 +674,9 @@ function mapBoletoToRemoteRow(boleto) {
 		selected: Boolean(boleto.selected),
 		removed: Boolean(boleto.removed),
 		removed_at: boleto.removed ? new Date().toISOString() : null,
-		removed_by: boleto.removed ? (currentSupabaseUser ? currentSupabaseUser.id : null) : null
+		removed_by: boleto.removed ? (currentSupabaseUser ? currentSupabaseUser.id : null) : null,
+		created_by: boleto.created_by || (currentSupabaseUser ? currentSupabaseUser.id : null),
+		updated_by: currentSupabaseUser ? currentSupabaseUser.id : null
 	};
 }
 
@@ -702,7 +707,9 @@ function mapCreditoToRemoteRow(item) {
 		selected: Boolean(item.selected),
 		removed: Boolean(item.removed),
 		removed_at: item.removed ? new Date().toISOString() : null,
-		removed_by: item.removed ? (currentSupabaseUser ? currentSupabaseUser.id : null) : null
+		removed_by: item.removed ? (currentSupabaseUser ? currentSupabaseUser.id : null) : null,
+		created_by: item.created_by || (currentSupabaseUser ? currentSupabaseUser.id : null),
+		updated_by: currentSupabaseUser ? currentSupabaseUser.id : null
 	};
 }
 
@@ -717,16 +724,33 @@ class WKComprasSupabaseSyncController {
 
 	queueSync() {
 		if (!this.isReady() || wkRemoteHydrating) return;
+		wkRemoteSyncPending = true;
 		if (wkRemoteSyncTimer) clearTimeout(wkRemoteSyncTimer);
 		wkRemoteSyncTimer = setTimeout(() => {
-			this.syncNow().catch(err => reportSupabaseSyncError('Erro ao sincronizar com Supabase', err));
+			wkRemoteSyncTimer = null;
+			wkRemoteSyncInFlight = true;
+			this.syncNow()
+				.catch(err => reportSupabaseSyncError('Erro ao sincronizar com Supabase', err))
+				.finally(() => {
+					wkRemoteSyncPending = false;
+					wkRemoteSyncInFlight = false;
+					if (wkRemoteReloadPending) {
+						wkRemoteReloadPending = false;
+						this.queueReload();
+					}
+				});
 		}, 450);
 	}
 
 	queueReload() {
 		if (!this.isReady() || wkRemoteHydrating) return;
+		if (wkRemoteSyncPending || wkRemoteSyncInFlight) {
+			wkRemoteReloadPending = true;
+			return;
+		}
 		if (wkRemoteReloadTimer) clearTimeout(wkRemoteReloadTimer);
 		wkRemoteReloadTimer = setTimeout(() => {
+			wkRemoteReloadTimer = null;
 			this.loadRemoteState().catch(err => reportSupabaseSyncError('Erro ao recarregar do Supabase', err));
 		}, 300);
 	}

@@ -98,6 +98,76 @@ create table if not exists public.frota (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.referencias_compras (
+  id uuid primary key default gen_random_uuid(),
+  unidade text not null,
+  produto text not null,
+  valor_unitario numeric(18,6) not null default 0,
+  distribuidor text not null default '',
+  base text not null default '',
+  ativo boolean not null default true,
+  created_by uuid references public.profiles (id) on delete set null,
+  updated_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.fechamentos_compras (
+  id uuid primary key default gen_random_uuid(),
+  data_referencia date not null,
+  descricao text not null default '',
+  created_by uuid references public.profiles (id) on delete set null,
+  updated_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.referencias_compras_itens (
+  id uuid primary key default gen_random_uuid(),
+  fechamento_id uuid not null references public.fechamentos_compras (id) on delete cascade,
+  unidade text not null,
+  produto text not null,
+  valor_unitario numeric(18,6) not null default 0,
+  distribuidor text not null default '',
+  base text not null default '',
+  created_by uuid references public.profiles (id) on delete set null,
+  updated_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.referencias_unidades (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ativo boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.referencias_produtos (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ativo boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.referencias_distribuidores (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ativo boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.referencias_bases (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  ativo boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.cargas_principais (
   id uuid primary key default gen_random_uuid(),
   legacy_local_id text unique,
@@ -235,6 +305,18 @@ create trigger trg_frota_audit
 before insert or update on public.frota
 for each row execute function public.set_audit_columns();
 
+create trigger trg_referencias_compras_audit
+before insert or update on public.referencias_compras
+for each row execute function public.set_audit_columns();
+
+create trigger trg_fechamentos_compras_audit
+before insert or update on public.fechamentos_compras
+for each row execute function public.set_audit_columns();
+
+create trigger trg_referencias_compras_itens_audit
+before insert or update on public.referencias_compras_itens
+for each row execute function public.set_audit_columns();
+
 create trigger trg_cargas_principais_audit
 before insert or update on public.cargas_principais
 for each row execute function public.set_audit_columns();
@@ -266,6 +348,14 @@ for each row execute function public.handle_new_auth_user();
 create index if not exists idx_cargas_principais_unidade_id on public.cargas_principais (unidade_id);
 create index if not exists idx_frota_veiculo on public.frota (veiculo);
 create index if not exists idx_frota_motorista_cpf on public.frota (motorista_cpf);
+create unique index if not exists uq_referencias_compras_unidade_produto
+on public.referencias_compras (
+  lower(regexp_replace(trim(unidade), '\s+', ' ', 'g')),
+  lower(regexp_replace(trim(produto), '\s+', ' ', 'g'))
+)
+where ativo = true;
+create unique index if not exists uq_referencias_compras_itens_chave
+on public.referencias_compras_itens (fechamento_id, lower(regexp_replace(trim(unidade), '\s+', ' ', 'g')), lower(regexp_replace(trim(produto), '\s+', ' ', 'g')));
 create index if not exists idx_cargas_principais_created_by on public.cargas_principais (created_by);
 create index if not exists idx_cargas_principais_data on public.cargas_principais (data);
 create index if not exists idx_cargas_boleto_source_carga_id on public.cargas_boleto (source_carga_id);
