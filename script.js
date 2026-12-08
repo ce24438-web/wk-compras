@@ -14,7 +14,7 @@ let saldoCreditoChart = null;
 let resumoVolumeRows = [];
 let entryIdCounter = 1;
 let activeFilters = { unidade: '', distribuidora: '', produto: '', motorista: '' };
-let boletoFilters = { unidade: '', distribuidora: '', produto: '', motorista: '' };
+let boletoFilters = { unidade: '', distribuidora: '', produto: '', motorista: '', dataInicio: '', dataFim: '' };
 let distribChart = null;
 let currentSupabaseSession = null;
 let currentSupabaseProfile = null;
@@ -510,7 +510,7 @@ class WKComprasPersistenceController {
 		try {
 			const state = JSON.parse(raw);
 			if (Array.isArray(state.entries)) entries = state.entries.map(entry => ({ etiqueta: '', ...entry }));
-			if (Array.isArray(state.boletos)) boletos = state.boletos.map(boleto => ({ etiqueta: '', selected: Boolean(boleto.selected), ...boleto }));
+			if (Array.isArray(state.boletos)) boletos = state.boletos.map(boleto => ({ etiqueta: '', selected: Boolean(boleto.selected), faturado: Boolean(boleto.faturado), ...boleto }));
 			if (Array.isArray(state.creditos)) creditos = state.creditos.map(item => ({ etiqueta: '', selected: Boolean(item.selected), valorPago: '0', ...item }));
 			if (Array.isArray(state.preenchimentoHeaders)) preenchimentoHeaders = state.preenchimentoHeaders;
 			if (Array.isArray(state.preenchimentoRows)) preenchimentoRows = state.preenchimentoRows;
@@ -535,6 +535,8 @@ class WKComprasPersistenceController {
 			if (document.getElementById('filterBoletoDistribuidora')) document.getElementById('filterBoletoDistribuidora').value = boletoFilters.distribuidora || '';
 			if (document.getElementById('filterBoletoProduto')) document.getElementById('filterBoletoProduto').value = boletoFilters.produto || '';
 			if (document.getElementById('filterBoletoMotorista')) document.getElementById('filterBoletoMotorista').value = boletoFilters.motorista || '';
+			if (document.getElementById('filterBoletoDataInicio')) document.getElementById('filterBoletoDataInicio').value = boletoFilters.dataInicio || '';
+			if (document.getElementById('filterBoletoDataFim')) document.getElementById('filterBoletoDataFim').value = boletoFilters.dataFim || '';
 			renderTable();
 			renderTabelaBoleto();
 			renderTabelaCredito();
@@ -612,6 +614,7 @@ function mapBoletoRowToLocal(row) {
 		valorNorm: _normalizeDecimalString(String(row.valor_litro ?? '0')),
 		totalStr: _normalizeDecimalString(String(row.total ?? '0')),
 		selected: Boolean(row.selected),
+		faturado: Boolean(row.faturado),
 		removed: Boolean(row.removed),
 		created_by: row.created_by || null,
 		updated_by: row.updated_by || null,
@@ -758,6 +761,7 @@ function mapBoletoToRemoteRow(boleto) {
 		valor_litro: Number.parseFloat(_normalizeDecimalString(String(boleto.valorNorm || '0'))) || 0,
 		total: Number.parseFloat(_normalizeDecimalString(String(boleto.totalStr || '0'))) || 0,
 		selected: Boolean(boleto.selected),
+		faturado: Boolean(boleto.faturado),
 		removed: Boolean(boleto.removed),
 		removed_at: boleto.removed ? new Date().toISOString() : null,
 		removed_by: boleto.removed ? (currentSupabaseUser ? currentSupabaseUser.id : null) : null,
@@ -802,6 +806,8 @@ function mapCreditoToRemoteRow(item) {
 class WKComprasSupabaseSyncController {
 	constructor(client) {
 		this.client = client;
+		this.remoteLoadPromise = null;
+		this.remoteReloadPending = false;
 	}
 
 	isReady() {
@@ -809,7 +815,11 @@ class WKComprasSupabaseSyncController {
 	}
 
 	queueSync() {
-		if (!this.isReady() || wkRemoteHydrating) return;
+		if (!this.isReady()) return;
+		if (wkRemoteHydrating || this.remoteLoadPromise) {
+			wkRemoteSyncPending = true;
+			return;
+		}
 		wkRemoteSyncPending = true;
 		if (wkRemoteSyncTimer) clearTimeout(wkRemoteSyncTimer);
 		wkRemoteSyncTimer = setTimeout(() => {
@@ -829,7 +839,11 @@ class WKComprasSupabaseSyncController {
 	}
 
 	queueReload() {
-		if (!this.isReady() || wkRemoteHydrating) return;
+		if (!this.isReady()) return;
+		if (this.remoteLoadPromise || wkRemoteHydrating) {
+			this.remoteReloadPending = true;
+			return;
+		}
 		if (wkRemoteSyncPending || wkRemoteSyncInFlight) {
 			wkRemoteReloadPending = true;
 			return;
@@ -851,6 +865,27 @@ class WKComprasSupabaseSyncController {
 
 	async loadRemoteState() {
 		if (!this.client || !currentSupabaseUser) return;
+		if (this.remoteLoadPromise) {
+			this.remoteReloadPending = true;
+			return this.remoteLoadPromise;
+		}
+		const loadPromise = this.loadRemoteStateOnce();
+		this.remoteLoadPromise = loadPromise;
+		try {
+			await loadPromise;
+		} finally {
+			if (this.remoteLoadPromise === loadPromise) this.remoteLoadPromise = null;
+			if (this.remoteReloadPending) {
+				this.remoteReloadPending = false;
+				this.queueReload();
+			}
+			if (wkRemoteSyncPending && !wkRemoteSyncTimer && !wkRemoteSyncInFlight) {
+				this.queueSync();
+			}
+		}
+	}
+
+	async loadRemoteStateOnce() {
 		wkRemoteHydrating = true;
 		try {
 			await this.loadUnits();
@@ -906,19 +941,41 @@ class WKComprasSupabaseSyncController {
 			} catch (error) {
 				localState = null;
 			}
+			const hadRemoteData = remoteEntries.length > 0 || remoteBoletos.length > 0 || remoteCreditos.length > 0 || remoteResumoRows.length > 0;
 			const remoteEntryIds = new Set(remoteEntries.map(entry => String(entry.id)));
-		const pendingLocalEntries = Array.isArray(localState?.entries)
+			const remoteBoletoIds = new Set(remoteBoletos.map(boleto => String(boleto.id)));
+			const remoteCreditoIds = new Set(remoteCreditos.map(item => String(item.id)));
+			const pendingLocalEntries = Array.isArray(localState?.entries)
 				? localState.entries.filter(entry => !entry.removed && !remoteEntryIds.has(String(entry.id)))
 				: [];
-			if (pendingLocalEntries.length) {
-				remoteEntries.push(...pendingLocalEntries);
-				entries = remoteEntries;
-				await this.syncNow();
-			}
+			const pendingLocalBoletos = Array.isArray(localState?.boletos)
+				? localState.boletos.filter(boleto => !remoteBoletoIds.has(String(boleto.id)))
+				: [];
+			const pendingLocalCreditos = Array.isArray(localState?.creditos)
+				? localState.creditos.filter(item => !remoteCreditoIds.has(String(item.id)))
+				: [];
+			if (pendingLocalEntries.length) remoteEntries.push(...pendingLocalEntries);
+			if (pendingLocalBoletos.length) remoteBoletos.push(...pendingLocalBoletos);
+			if (pendingLocalCreditos.length) remoteCreditos.push(...pendingLocalCreditos);
 
 			entries = remoteEntries;
 			boletos = remoteBoletos;
 			creditos = remoteCreditos;
+			if (pendingLocalEntries.length || pendingLocalBoletos.length || pendingLocalCreditos.length) {
+				const timestamp = new Date().toISOString();
+				const syncPendingRows = async (table, items, mapRow) => {
+					if (!items.length) return;
+					const rows = items.map(item => ({ ...mapRow(item), updated_at: timestamp }));
+					const { error } = await this.client.from(table).upsert(rows, { onConflict: 'legacy_local_id' });
+					if (error) throw error;
+				};
+				await Promise.all([
+					syncPendingRows('cargas_principais', pendingLocalEntries, mapEntryToRemoteRow),
+					syncPendingRows('cargas_boleto', pendingLocalBoletos, mapBoletoToRemoteRow),
+					syncPendingRows('creditos_fornecedor', pendingLocalCreditos, mapCreditoToRemoteRow)
+				]);
+			}
+
 			if (latestImport !== null) resumoVolumeRows = remoteResumoRows;
 
 			renderTable();
@@ -929,10 +986,13 @@ class WKComprasSupabaseSyncController {
 			wkComprasLayoutController.renderDistribuidorChart();
 			renderReferenciasCompras();
 
-			const hasRemoteData = remoteEntries.length > 0 || remoteBoletos.length > 0 || remoteCreditos.length > 0 || remoteResumoRows.length > 0;
-			if (!hasRemoteData && localRaw) {
+			const hasLocalData = Array.isArray(localState?.entries) && localState.entries.length > 0
+				|| Array.isArray(localState?.boletos) && localState.boletos.length > 0
+				|| Array.isArray(localState?.creditos) && localState.creditos.length > 0
+				|| Array.isArray(localState?.resumoVolumeRows) && localState.resumoVolumeRows.length > 0;
+			if (!hadRemoteData && localRaw && hasLocalData) {
 				await this.migrateLocalStorageToSupabase(localRaw);
-				await this.loadRemoteState();
+				this.remoteReloadPending = true;
 			}
 		} finally {
 			wkRemoteHydrating = false;
@@ -940,7 +1000,7 @@ class WKComprasSupabaseSyncController {
 	}
 
 	async clearAllMainCargas() {
-		if (!this.isReady()) return;
+		if (!this.isReady()) throw new Error('É necessário estar autenticado para limpar as cargas.');
 		const timestamp = new Date().toISOString();
 		let query = this.client
 			.from('cargas_principais')
@@ -1836,30 +1896,18 @@ function clearFilters() {
 async function clearAllCargas() {
 	if (!confirm('Confirma apagar todas as cargas da aba principal? Esta ação não afeta o Boleto nem o Resumo de Volume.')) return;
 
-	const previousEntries = entries;
-	entries = [];
-	renderTable();
-	saveLocalStateOnly();
-
 	try {
-		// IMPORTANTE: limpar só o array local não apaga o que já está no Supabase.
-		// Marcamos as cargas remotas como removidas imediatamente para que o Realtime
-		// não as carregue de volta alguns segundos/minutos depois.
-		if (wkSupabaseSyncController) {
-			await wkSupabaseSyncController.clearAllMainCargas();
-		}
+		if (!wkSupabaseSyncController) throw new Error('Sincronização com Supabase indisponível.');
+		await wkSupabaseSyncController.clearAllMainCargas();
 
-		// Persiste novamente o estado vazio depois da confirmação do servidor.
+		entries = [];
+		renderTable();
 		saveLocalStateOnly();
 		alert('Todas as cargas da aba principal foram removidas.');
 		console.log('clearAllCargas: local e Supabase limpos');
 	} catch (error) {
-		// Se o Supabase recusar a alteração, não deixamos a tela localmente vazia.
-		entries = previousEntries;
-		renderTable();
-		saveLocalStateOnly();
 		reportSupabaseSyncError('Não foi possível limpar as cargas no Supabase', error);
-		alert('As cargas foram restauradas porque não foi possível confirmar a exclusão no servidor.');
+		alert('As cargas não foram apagadas porque não foi possível confirmar a operação no servidor.');
 	}
 }
 
@@ -3101,23 +3149,36 @@ function moverSelecionadosParaBoleto() {
 }
 
 function applyBoletoFilters() {
+	const dataInicio = document.getElementById('filterBoletoDataInicio').value || '';
+	const dataFim = document.getElementById('filterBoletoDataFim').value || '';
+	if (dataInicio && dataFim && dataInicio > dataFim) {
+		alert('A data inicial não pode ser posterior à data final.');
+		return;
+	}
+
 	boletoFilters.unidade = document.getElementById('filterBoletoUnidade').value || '';
 	boletoFilters.distribuidora = document.getElementById('filterBoletoDistribuidora').value || '';
 	boletoFilters.produto = document.getElementById('filterBoletoProduto').value || '';
 	boletoFilters.motorista = document.getElementById('filterBoletoMotorista') ? document.getElementById('filterBoletoMotorista').value || '' : '';
+	boletoFilters.dataInicio = dataInicio;
+	boletoFilters.dataFim = dataFim;
 	renderTabelaBoleto();
 	saveState();
 }
 
 function clearBoletoFilters() {
-	boletoFilters = { unidade: '', distribuidora: '', produto: '', motorista: '' };
+	boletoFilters = { unidade: '', distribuidora: '', produto: '', motorista: '', dataInicio: '', dataFim: '' };
 	const fu = document.getElementById('filterBoletoUnidade');
 	const fd = document.getElementById('filterBoletoDistribuidora');
 	const fm = document.getElementById('filterBoletoMotorista');
 	const fp = document.getElementById('filterBoletoProduto');
+	const fdi = document.getElementById('filterBoletoDataInicio');
+	const fdf = document.getElementById('filterBoletoDataFim');
 	if (fu) fu.value = '';
 	if (fd) fd.value = '';
 	if (fm) fm.value = '';
+	if (fdi) fdi.value = '';
+	if (fdf) fdf.value = '';
 	if (fp) {
 		try { fp.selectedIndex = 0; } catch (e) { fp.value = ''; }
 	}
@@ -3474,18 +3535,20 @@ function renderTabelaBoleto() {
 	const fDistrib = (boletoFilters.distribuidora || '').toLowerCase().trim();
 	const fProd = (boletoFilters.produto || '').toLowerCase().trim();
 	const fMotor = (boletoFilters.motorista || '').toLowerCase().trim();
-	let visibleCount = 0;
+	const visibleBoletos = boletos.filter(boleto => boletoPassesFilters(boleto));
+	const visibleCount = visibleBoletos.length;
+	const faturadosCount = visibleBoletos.filter(boleto => boleto.faturado).length;
+	const faturadoHeaderCheckbox = document.getElementById('selectAllBoletoFaturadoCheckbox');
+	if (faturadoHeaderCheckbox) {
+		faturadoHeaderCheckbox.checked = visibleCount > 0 && faturadosCount === visibleCount;
+		faturadoHeaderCheckbox.indeterminate = faturadosCount > 0 && faturadosCount < visibleCount;
+	}
 	
-	boletos.forEach(boleto => {
-		if (boleto.removed) return;
-		if (fUnidade && !String(boleto.unidade || '').toLowerCase().includes(fUnidade)) return;
-		if (fDistrib && !String(boleto.distribuidora || '').toLowerCase().includes(fDistrib)) return;
-		if (fMotor && !String(boleto.motorista || '').toLowerCase().includes(fMotor)) return;
-		if (!produtoFiltra(boleto.produto, fProd)) return;
-		visibleCount += 1;
+	visibleBoletos.forEach(boleto => {
 		const row = tbody.insertRow();
 		row.innerHTML = `
 			<td><input type="checkbox" data-boleto-id="${boleto.id}" onchange="toggleSelectBoleto('${boleto.id}', this.checked)" ${boleto.selected ? 'checked' : ''}></td>
+			<td><input type="checkbox" class="boleto-invoiced-checkbox" aria-label="Marcar carga de ${escapeHtmlAttr(boleto.unidade)} como faturada" onchange="toggleBoletoFaturado('${boleto.id}', this.checked)" ${boleto.faturado ? 'checked' : ''}></td>
 			<td><input type="text" value="${escapeHtmlAttr(boleto.unidade)}" onchange="setBoletoUnidade('${boleto.id}', this.value)" style="width:100%;min-width:120px;"></td>
 			<td>
 				<select onchange="setBoletoLabel('${boleto.id}', this.value)">
@@ -3499,8 +3562,16 @@ function renderTabelaBoleto() {
 			<td><input type="date" value="${String(boleto.data || '').slice(0, 10)}" onchange="updateBoletoDateById('${boleto.id}', this.value)" style="width:120px;" /></td>
 			<td>${boleto.distribuidora}</td>
 			<td><input type="text" value="${escapeHtmlAttr(boleto.motorista || '')}" onchange="setBoletoMotorista('${boleto.id}', this.value)" style="width:120px;" /></td>
-			<td>${boleto.produto}</td>
-			<td>${boleto.volumeNorm}</td>
+			<td>
+				<select onchange="setBoletoProduto('${boleto.id}', this.value)">
+					<option value="GC" ${boleto.produto === 'GC' ? 'selected' : ''}>GC - Gasolina Comum</option>
+					<option value="GAD" ${boleto.produto === 'GAD' ? 'selected' : ''}>GAD - Gasolina Aditivada</option>
+					<option value="S-500" ${boleto.produto === 'S-500' ? 'selected' : ''}>S-500</option>
+					<option value="S-10" ${boleto.produto === 'S-10' ? 'selected' : ''}>S-10</option>
+					<option value="ETANOL" ${boleto.produto === 'ETANOL' ? 'selected' : ''}>ETANOL</option>
+				</select>
+			</td>
+			<td><input type="text" inputmode="decimal" value="${escapeHtmlAttr(String(boleto.volumeNorm || '0').replace('.', ','))}" onchange="updateBoletoVolumeById('${boleto.id}', this.value)" style="width:90px;" /></td>
 			<td>${formatNumberFromDecimalString(boleto.litrosStr)}</td>
 			<td class="money-unit"><input type="text" inputmode="decimal" value="${String(boleto.valorNorm || '0').replace('.', ',')}" onchange="updateBoletoValorById('${boleto.id}', this.value)" style="width:90px;" /></td>
 			<td class="money-total">${formatarMoedaFromDecimalString(boleto.totalStr)}</td>
@@ -3521,10 +3592,65 @@ function renderTabelaBoleto() {
 	saveState();
 }
 
+function boletoPassesFilters(boleto) {
+	if (boleto.removed) return false;
+	const fUnidade = (boletoFilters.unidade || '').toLowerCase().trim();
+	const fDistrib = (boletoFilters.distribuidora || '').toLowerCase().trim();
+	const fProd = (boletoFilters.produto || '').toLowerCase().trim();
+	const fMotor = (boletoFilters.motorista || '').toLowerCase().trim();
+	const fDataInicio = boletoFilters.dataInicio || '';
+	const fDataFim = boletoFilters.dataFim || '';
+	if (fUnidade && !String(boleto.unidade || '').toLowerCase().includes(fUnidade)) return false;
+	if (fDistrib && !String(boleto.distribuidora || '').toLowerCase().includes(fDistrib)) return false;
+	if (fMotor && !String(boleto.motorista || '').toLowerCase().includes(fMotor)) return false;
+	if (!produtoFiltra(boleto.produto, fProd)) return false;
+
+	if (fDataInicio || fDataFim) {
+		const rawDate = String(boleto.data || '').trim();
+		const isoDate = /^(\d{4}-\d{2}-\d{2})(?:T.*)?$/.exec(rawDate);
+		const dataBoleto = isoDate
+			? (WKComprasUtils.isValidMonthDay(isoDate[1]) ? isoDate[1] : '')
+			: WKComprasUtils.normalizeDateValue(rawDate);
+		if (!dataBoleto || (fDataInicio && dataBoleto < fDataInicio) || (fDataFim && dataBoleto > fDataFim)) return false;
+	}
+
+	return true;
+}
+
 function toggleSelectBoleto(id, checked) {
 	const boleto = boletos.find(b => String(b.id) === String(id));
 	if (!boleto) return;
 	boleto.selected = Boolean(checked);
+	saveState();
+	renderTabelaBoleto();
+}
+
+function toggleBoletoFaturado(id, checked) {
+	const boleto = boletos.find(item => String(item.id) === String(id));
+	if (!boleto) return;
+	boleto.faturado = Boolean(checked);
+	saveState();
+	renderTabelaBoleto();
+}
+
+function toggleSelectAllBoletoFaturado(checkbox) {
+	const faturado = Boolean(checkbox.checked);
+	boletos.forEach(boleto => {
+		if (boletoPassesFilters(boleto)) boleto.faturado = faturado;
+	});
+	saveState();
+	renderTabelaBoleto();
+}
+
+function setSelectedBoletosFaturado(faturado) {
+	const selectedBoletos = boletos.filter(boleto => boleto.selected && !boleto.removed);
+	if (!selectedBoletos.length) {
+		alert('Selecione ao menos uma carga no boleto.');
+		return;
+	}
+	selectedBoletos.forEach(boleto => {
+		boleto.faturado = Boolean(faturado);
+	});
 	saveState();
 	renderTabelaBoleto();
 }
@@ -3566,6 +3692,16 @@ function setBoletoLabel(id, label) {
 	renderTabelaBoleto();
 }
 
+function setBoletoProduto(id, produto) {
+	const targets = getBoletoEditTargets(id);
+	if (!targets.length) return;
+	targets.forEach(boleto => {
+		boleto.produto = String(produto || 'GC');
+	});
+	saveState();
+	renderTabelaBoleto();
+}
+
 function updateBoletoValorById(id, valorRaw) {
 	const targetBoletos = getBoletoEditTargets(id);
 	if (!targetBoletos.length) return;
@@ -3580,6 +3716,36 @@ function updateBoletoValorById(id, valorRaw) {
 	targetBoletos.forEach(boleto => {
 		boleto.valorNorm = novo;
 		boleto.totalStr = multiplyDecimalStrings(boleto.litrosStr, boleto.valorNorm);
+	});
+
+	saveState();
+	renderTabelaBoleto();
+}
+
+function updateBoletoVolumeById(id, volumeRaw) {
+	const targetBoletos = getBoletoEditTargets(id);
+	if (!targetBoletos.length) return;
+
+	const normalizedInput = String(volumeRaw ?? '').trim();
+	const novoVolume = _normalizeDecimalString(normalizedInput);
+	if (!normalizedInput || (novoVolume === '0' && normalizedInput !== '0')) {
+		alert('Volume inválido');
+		renderTabelaBoleto();
+		return;
+	}
+
+	targetBoletos.forEach(boleto => {
+		boleto.volumeNorm = novoVolume;
+		boleto.litrosStr = multiplyDecimalStrings(novoVolume, '1000');
+		boleto.totalStr = multiplyDecimalStrings(boleto.litrosStr, boleto.valorNorm);
+
+		const entry = entries.find(item => String(item.id) === String(boleto.id));
+		if (entry) {
+			entry.volumeNorm = novoVolume;
+			entry.litrosStr = boleto.litrosStr;
+			entry.totalStr = multiplyDecimalStrings(entry.litrosStr, entry.valorNorm);
+			syncCreditoWithEntry(entry);
+		}
 	});
 
 	saveState();
@@ -3623,6 +3789,14 @@ function editBoletoValorById(id) {
 	renderTabelaBoleto();
 }
 
+function editBoletoVolumeById(id) {
+	const targets = getBoletoEditTargets(id);
+	if (!targets.length) return alert('Carga não encontrada');
+	const input = prompt(`Informe o novo volume em m³ para ${targets.length > 1 ? 'as cargas selecionadas' : 'esta carga'}:`, targets[0].volumeNorm);
+	if (input === null) return;
+	updateBoletoVolumeById(id, input);
+}
+
 function editSelectedBoletoValor() {
 	const selected = boletos.find(boleto => boleto.selected && !boleto.removed);
 	if (!selected) {
@@ -3632,19 +3806,46 @@ function editSelectedBoletoValor() {
 	editBoletoValorById(selected.id);
 }
 
+function editSelectedBoletoVolume() {
+	const selected = boletos.find(boleto => boleto.selected && !boleto.removed);
+	if (!selected) {
+		alert('Selecione ao menos uma carga no boleto.');
+		return;
+	}
+	editBoletoVolumeById(selected.id);
+}
+
+function editSelectedBoletoProduto() {
+	const selected = boletos.find(boleto => boleto.selected && !boleto.removed);
+	if (!selected) {
+		alert('Selecione ao menos uma carga no boleto.');
+		return;
+	}
+
+	const produtos = ['GC', 'GAD', 'S-500', 'S-10', 'ETANOL'];
+	const input = prompt(
+		'Informe o novo produto para as cargas selecionadas:\nGC, GAD, S-500, S-10 ou ETANOL',
+		selected.produto || 'GC'
+	);
+	if (input === null) return;
+
+	const novoProduto = String(input).trim().toUpperCase();
+	if (!produtos.includes(novoProduto)) {
+		alert('Produto inválido.');
+		return;
+	}
+
+	boletos.forEach(boleto => {
+		if (boleto.selected && !boleto.removed) boleto.produto = novoProduto;
+	});
+	saveState();
+	renderTabelaBoleto();
+}
+
 function toggleSelectAllBoleto(checkbox) {
 	const checked = Boolean(checkbox.checked);
-	const fUnidade = (boletoFilters.unidade || '').toLowerCase().trim();
-	const fDistrib = (boletoFilters.distribuidora || '').toLowerCase().trim();
-	const fProd = (boletoFilters.produto || '').toLowerCase().trim();
-	const fMotor = (boletoFilters.motorista || '').toLowerCase().trim();
 	boletos.forEach(boleto => {
-		if (boleto.removed) return;
-		if (fUnidade && !String(boleto.unidade || '').toLowerCase().includes(fUnidade)) return;
-		if (fDistrib && !String(boleto.distribuidora || '').toLowerCase().includes(fDistrib)) return;
-		if (fMotor && !String(boleto.motorista || '').toLowerCase().includes(fMotor)) return;
-		if (!produtoFiltra(boleto.produto, fProd)) return;
-		boleto.selected = checked;
+		if (boletoPassesFilters(boleto)) boleto.selected = checked;
 	});
 	saveState();
 	renderTabelaBoleto();

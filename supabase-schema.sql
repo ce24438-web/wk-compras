@@ -209,6 +209,7 @@ create table if not exists public.cargas_boleto (
   valor_litro numeric(18,6) not null default 0,
   total numeric(18,6) not null default 0,
   selected boolean not null default false,
+  faturado boolean not null default false,
   removed boolean not null default false,
   removed_at timestamptz,
   removed_by uuid references public.profiles (id) on delete set null,

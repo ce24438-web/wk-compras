@@ -1,11 +1,10 @@
 -- Dados da frota extraidos de TABELA ATUALIZADA FROTA 22-10-2026.xlsx
 -- Execute depois de supabase-schema.sql e supabase-policies.sql.
--- A carga e idempotente para esta lista.
-
-delete from public.frota;
+-- Insere apenas registros ausentes e preserva os demais registros da frota.
 
 insert into public.frota (categoria, veiculo, carreta_1, carreta_2, motorista_nome, motorista_cpf)
-values
+select seed.categoria, seed.veiculo, seed.carreta_1, seed.carreta_2, seed.motorista_nome, seed.motorista_cpf
+from (values
   ('FROTA', 'RCG-1D77', 'RCK-6D47', 'RCK-6D77', 'CAIO MORENNO DA SILVA', '923.950.071-53'),
   ('FROTA', 'RCK-5F30', 'RCD-9D02', 'RCD-9D12', 'ISMAEL RODRIGUES DA SILVA', '438.404.501-87'),
   ('FROTA', 'RCG-1D97', 'SDI-4E94', 'SDI-5A54', 'EDSON RODRIGUES DA LUZ', '833.740.861-87'),
@@ -29,4 +28,15 @@ values
   ('AGREGADO', 'TFJ-7C19', null, null, 'JOSE CORTEZ DE LUCENA NETO', '024.589.411-09'),
   ('AGREGADO', 'OML-0727', null, null, 'RODRIGO BELCHIOR VIEIRA BORBA', '879.613.001-63'),
   ('AGREGADO', 'QEW-1J56', 'PRQ-0986', 'PRQ--1176', 'JANIO RODRIGUES DA SILVA', '012.779.611-82'),
-  ('AGREGADO', null, null, null, 'DANIEL ROCHA DA SILVA SANTOS', '005.701.871-50');
+  ('AGREGADO', null, null, null, 'DANIEL ROCHA DA SILVA SANTOS', '005.701.871-50')
+) as seed(categoria, veiculo, carreta_1, carreta_2, motorista_nome, motorista_cpf)
+where not exists (
+  select 1
+  from public.frota as existing
+  where existing.categoria is not distinct from seed.categoria
+    and existing.veiculo is not distinct from seed.veiculo
+    and existing.carreta_1 is not distinct from seed.carreta_1
+    and existing.carreta_2 is not distinct from seed.carreta_2
+    and existing.motorista_nome is not distinct from seed.motorista_nome
+    and existing.motorista_cpf is not distinct from seed.motorista_cpf
+);

@@ -5,6 +5,14 @@ const path = require('path');
 const port = process.env.PORT || 3000;
 const dataFile = path.join(__dirname, 'data.json');
 const publicRoot = path.resolve(__dirname);
+const publicFiles = new Set([
+  'index.html',
+  'style.css',
+  'script.js',
+  'supabase-client.js',
+  'cropped-WK.png',
+  'Posto WK ao Entardecer.png'
+]);
 
 function emptyState() {
   return {
@@ -38,6 +46,7 @@ function writeData(data) {
 function getPublicFilePath(requestUrl) {
   const pathname = new URL(requestUrl, 'http://localhost').pathname;
   const relativePath = pathname === '/' ? 'index.html' : pathname.slice(1);
+  if (!publicFiles.has(relativePath)) return null;
   const filePath = path.resolve(publicRoot, relativePath);
   if (filePath !== publicRoot && !filePath.startsWith(`${publicRoot}${path.sep}`)) {
     return null;

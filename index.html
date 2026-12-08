@@ -301,21 +301,21 @@
 
         <div class="boleto-filter-section filters" style="margin-bottom:16px;">
           <div class="boleto-section-heading">Filtrar cargas do boleto</div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
-            <div style="flex:1;min-width:180px;">
-              <label>Filtrar Unidade</label>
+          <div class="boleto-filters-grid">
+            <div class="boleto-filter-field">
+              <label for="filterBoletoUnidade">Unidade</label>
               <input type="text" id="filterBoletoUnidade" placeholder="busca por unidade">
             </div>
-            <div style="flex:1;min-width:180px;">
-              <label>Filtrar Distribuidora</label>
+            <div class="boleto-filter-field">
+              <label for="filterBoletoDistribuidora">Distribuidora</label>
               <input type="text" id="filterBoletoDistribuidora" placeholder="busca por distribuidora">
             </div>
-            <div style="flex:1;min-width:180px;">
-              <label>Filtrar Motorista</label>
+            <div class="boleto-filter-field">
+              <label for="filterBoletoMotorista">Motorista</label>
               <input type="text" id="filterBoletoMotorista" placeholder="busca por motorista">
             </div>
-            <div style="width:220px;">
-              <label>Filtrar Produto</label>
+            <div class="boleto-filter-field">
+              <label for="filterBoletoProduto">Produto</label>
               <select id="filterBoletoProduto">
                 <option value="">Todos</option>
                 <option value="GC">GC - Gasolina Comum</option>
@@ -325,15 +325,27 @@
                 <option value="ETANOL">Etanol</option>
               </select>
             </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button onclick="applyBoletoFilters()">Aplicar</button>
-              <button onclick="clearBoletoFilters()" style="background:#94a3b8;">Limpar</button>
+            <div class="boleto-filter-field">
+              <label for="filterBoletoDataInicio">Data inicial</label>
+              <input type="date" id="filterBoletoDataInicio">
             </div>
+            <div class="boleto-filter-field">
+              <label for="filterBoletoDataFim">Data final</label>
+              <input type="date" id="filterBoletoDataFim">
+            </div>
+          </div>
+          <div class="boleto-filter-actions">
+            <button onclick="applyBoletoFilters()">Aplicar</button>
+            <button onclick="clearBoletoFilters()" style="background:#94a3b8;">Limpar</button>
           </div>
         </div>
 
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+          <button onclick="editSelectedBoletoVolume()" style="background:#0ea5e9;">Editar volume dos selecionados</button>
+          <button onclick="editSelectedBoletoProduto()" style="background:#8b5cf6;">Editar produto dos selecionados</button>
           <button onclick="editSelectedBoletoValor()" style="background:#f59e0b;">Editar valor dos selecionados</button>
+          <button onclick="setSelectedBoletosFaturado(true)" style="background:#16a34a;">Marcar faturados</button>
+          <button onclick="setSelectedBoletosFaturado(false)" style="background:#64748b;">Desmarcar faturados</button>
           <button onclick="removerBoletosSelecionados()" style="background:#ef4444;">Excluir selecionados</button>
           <button onclick="exportBoletoToCsv()" style="background:#10b981;">Exportar CSV</button>
           <button onclick="exportBoletoToExcel()" style="background:#2563eb;">Exportar Excel</button>
@@ -344,6 +356,7 @@
           <thead>
             <tr>
               <th><input type="checkbox" id="selectAllBoletoCheckbox" onclick="toggleSelectAllBoleto(this)"></th>
+              <th><input type="checkbox" id="selectAllBoletoFaturadoCheckbox" class="boleto-invoiced-checkbox" aria-label="Marcar todas as cargas visíveis como faturadas" title="Marcar/desmarcar todas as cargas visíveis como faturadas" onclick="toggleSelectAllBoletoFaturado(this)"> Faturado</th>
               <th>Unidade</th>
               <th>Etiqueta</th>
               <th>Data</th>
