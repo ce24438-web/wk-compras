@@ -9,6 +9,7 @@ const publicFiles = new Set([
   'index.html',
   'style.css',
   'script.js',
+  'multas.js',
   'supabase-client.js',
   'cropped-WK.png',
   'Posto WK ao Entardecer.png'

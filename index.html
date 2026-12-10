@@ -77,6 +77,10 @@
         <span class="tab-icon">🧩</span>
         <span class="tab-label">Preenchimento automático</span>
       </button>
+      <button class="tab-button" onclick="switchTab('tab-multas')">
+        <span class="tab-icon">🚘</span>
+        <span class="tab-label">Controle de multas</span>
+      </button>
       <button class="tab-button" onclick="switchTab('tab-configuracoes')">
         <span class="tab-icon">⚙️</span>
         <span class="tab-label">Configurações</span>
@@ -551,6 +555,95 @@
       </div>
     </div> <!-- Fim tab-preenchimento -->
 
+    <section id="tab-multas" class="tab-content multas-module" aria-labelledby="multasTitle">
+      <header class="multas-heading">
+        <div>
+          <span class="page-eyebrow">Frota WK</span>
+          <h1 id="multasTitle">CONTROLE DE MULTAS DA FROTA WK</h1>
+          <p>Verificações, infrações e pagamentos em um só painel.</p>
+        </div>
+        <button type="button" class="multas-secondary-button" onclick="carregarModuloMultas()">Atualizar</button>
+      </header>
+      <p id="multasMessage" class="multas-message" role="status" aria-live="polite"></p>
+
+      <div class="multas-metrics" id="multasMetrics"></div>
+
+      <section class="multas-panel multas-financeiro" aria-labelledby="financeiroTitle">
+        <div class="multas-section-heading">
+          <div>
+            <span class="multas-overline">Ação manual</span>
+            <h2 id="financeiroTitle">ALERTAS PARA O FINANCEIRO</h2>
+          </div>
+          <span class="multas-count" id="financeiroCount">0</span>
+        </div>
+        <div class="multas-table-wrap">
+          <table class="multas-table">
+            <thead><tr><th>Placa</th><th>Auto</th><th>Valor</th><th>Vencimento</th><th>Situação</th><th></th></tr></thead>
+            <tbody id="financeiroRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="multas-panel" aria-label="Filtros de veículos e multas">
+        <div class="multas-filters">
+          <label>Categoria
+            <select id="multasFilterCategory"><option value="">Todas</option><option value="CAVALO">Cavalos</option><option value="CARRETA">Carretas</option></select>
+          </label>
+          <label>Placa
+            <input id="multasFilterPlate" type="search" placeholder="Buscar placa">
+          </label>
+          <label>Status
+            <select id="multasFilterStatus"><option value="">Todos</option></select>
+          </label>
+          <label>Vencimento
+            <select id="multasFilterDue">
+              <option value="">Todas as datas</option><option value="overdue">Vencidas</option><option value="today">Vencem hoje</option><option value="3days">Próximos 3 dias</option><option value="7days">Próximos 7 dias</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <div id="multasOverview">
+        <div id="multasVehicleGroups"></div>
+      </div>
+
+      <section id="multasVehicleDetail" class="multas-panel multas-detail" hidden>
+        <button type="button" class="multas-back-button" onclick="fecharDetalheVeiculo()">← Voltar aos veículos</button>
+        <div id="multasVehicleSummary"></div>
+        <div class="multas-detail-grid">
+          <section class="multas-subpanel">
+            <h3>Histórico de verificações</h3>
+            <div id="multasVerificationHistory"></div>
+          </section>
+          <section class="multas-subpanel">
+            <h3>Registrar verificação</h3>
+            <div class="multas-verification-form">
+              <label for="multasVerificationDate">Data consultada</label>
+              <input id="multasVerificationDate" type="date">
+              <button type="button" onclick="registrarVerificacaoMultas()">Registrar data</button>
+            </div>
+          </section>
+        </div>
+        <section class="multas-subpanel multas-add-fine">
+          <h3>Adicionar multa</h3>
+          <form id="multasFineForm" class="multas-form">
+            <label>Número do auto de infração<input name="numero_auto" maxlength="100" required></label>
+            <label>Data da infração<input name="data_infracao" type="date" required></label>
+            <label>Descrição ou motivo<input name="descricao" maxlength="500" required></label>
+            <label>Valor da multa (R$)<input name="valor" type="number" min="0.01" step="0.01" required></label>
+            <label>Data de vencimento<input name="data_vencimento" type="date" required></label>
+            <label>PDF da multa<input name="pdf" type="file" accept="application/pdf,.pdf"></label>
+            <label class="multas-form-wide">Observações<textarea name="observacoes" rows="3" maxlength="2000"></textarea></label>
+            <div class="multas-form-actions"><button type="submit">Salvar multa</button></div>
+          </form>
+        </section>
+        <section class="multas-subpanel">
+          <div class="multas-section-heading"><h3>Multas desta placa</h3><span class="multas-count" id="multasVehicleFineCount">0</span></div>
+          <div id="multasVehicleFines" class="multas-fine-list"></div>
+        </section>
+      </section>
+    </section>
+
     <!-- TAB CONFIGURAÇÕES -->
     <div id="tab-configuracoes" class="tab-content">
       <div class="card">
@@ -673,6 +766,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase-client.js"></script>
   <script src="script.js"></script>
+  <script src="multas.js"></script>
 
 </body>
 </html>

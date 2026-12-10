@@ -2198,6 +2198,79 @@ body.dark-mode .system-signature span {
 }
 
 /* Mantem a marca visivel no canto superior direito. */
+
+.multas-module { color: #172b3a; }
+.multas-heading, .multas-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.multas-heading { margin: 0 0 20px; }
+.multas-heading h1 { margin: 5px 0; color: var(--brand-blue-800); font-size: 1.6rem; }
+.multas-heading p { margin: 0; color: var(--muted); }
+.multas-overline { color: var(--brand-blue-600); font-size: .72rem; font-weight: 800; text-transform: uppercase; }
+.multas-message { min-height: 1.3em; margin: 8px 0; color: var(--muted); }
+.multas-message.error { color: var(--brand-red-dark); }
+.multas-panel { margin: 14px 0; padding: 18px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg); box-shadow: 0 8px 22px rgba(15, 23, 42, .06); }
+.multas-panel h2, .multas-panel h3 { margin: 0; color: var(--brand-blue-800); }
+.multas-section-heading { margin-bottom: 14px; }
+.multas-section-heading h2 { margin-top: 3px; font-size: 1rem; }
+.multas-count { display: inline-grid; min-width: 30px; height: 30px; padding: 0 8px; place-items: center; border-radius: 20px; background: #e7f0ff; color: var(--brand-blue-800); font-weight: 800; }
+.multas-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.multas-metric { min-width: 0; padding: 14px; border-left: 4px solid var(--brand-blue-600); border-radius: 5px; background: var(--card-bg); box-shadow: 0 5px 18px rgba(15, 23, 42, .08); }
+.multas-metric.warning { border-color: #d97706; }
+.multas-metric.danger { border-color: var(--brand-red); }
+.multas-metric span { display: block; color: var(--muted); font-size: .78rem; }
+.multas-metric strong { display: block; margin-top: 6px; color: #142f45; font-size: 1.55rem; }
+.multas-secondary-button, .multas-back-button { border: 1px solid var(--border); background: #fff; color: var(--brand-blue-800); }
+.multas-filters { display: grid; grid-template-columns: repeat(4, minmax(130px, 1fr)); gap: 12px; align-items: end; }
+.multas-filters label, .multas-verification-form label, .multas-form label { display: flex; flex-direction: column; gap: 6px; color: #30475a; font-size: .8rem; font-weight: 700; }
+.multas-filters input, .multas-filters select, .multas-verification-form input, .multas-form input, .multas-form textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--border); border-radius: 5px; background: #fff; color: #172b3a; font: inherit; }
+.multas-table-wrap { overflow-x: auto; }
+.multas-table { width: 100%; min-width: 700px; border-collapse: collapse; }
+.multas-table th, .multas-table td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: left; font-size: .84rem; }
+.multas-table th { color: var(--muted); font-size: .74rem; text-transform: uppercase; }
+.multas-table button, .multas-fine-card button, .multas-verification-form button { padding: 8px 10px; border-radius: 5px; }
+.multas-empty { padding: 18px 8px; color: var(--muted); text-align: center; }
+.multas-category { margin: 22px 0 10px; color: var(--brand-blue-800); font-size: 1rem; }
+.multas-vehicle-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.multas-vehicle-card { width: 100%; padding: 14px; border: 1px solid var(--border); border-top: 4px solid #14804a; border-radius: 7px; background: var(--card-bg); color: inherit; text-align: left; cursor: pointer; }
+.multas-vehicle-card.needs-check { border-top-color: #d97706; }
+.multas-vehicle-card.has-overdue { border-top-color: var(--brand-red); }
+.multas-vehicle-card:hover { border-color: var(--brand-blue-600); transform: translateY(-1px); }
+.multas-vehicle-card strong { display: block; font-size: 1.1rem; letter-spacing: 0; }
+.multas-vehicle-category { display: block; margin-bottom: 5px; color: var(--brand-blue-600); font-size: .68rem; font-weight: 800; }
+.multas-vehicle-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: var(--muted); font-size: .75rem; }
+.multas-badge { display: inline-block; padding: 4px 7px; border-radius: 4px; background: #eef2f6; color: #435466; font-size: .72rem; font-weight: 800; }
+.multas-badge.pending, .multas-badge.due-soon { background: #fff3d6; color: #8a5700; }
+.multas-badge.overdue { background: #fde4e4; color: #a32121; }
+.multas-badge.paid { background: #e1f4e8; color: #17613a; }
+.multas-badge.requested { background: #e4efff; color: #174e91; }
+.multas-detail { margin-top: 16px; }
+.multas-back-button { margin-bottom: 16px; }
+.multas-vehicle-summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.multas-vehicle-summary h2 { font-size: 1.35rem; }
+.multas-detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+.multas-subpanel { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 6px; background: var(--card-bg); }
+.multas-subpanel h3 { margin: 0 0 12px; font-size: .95rem; }
+.multas-verification-form { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; }
+.multas-verification-form label { flex: 1 1 160px; }
+.multas-history-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.multas-history-date { padding: 6px 8px; border-radius: 4px; background: #edf4fb; color: #244b6c; font-size: .78rem; }
+.multas-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.multas-form-wide { grid-column: 1 / -1; }
+.multas-form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.multas-fine-list { display: grid; gap: 10px; }
+.multas-fine-card { padding: 13px; border: 1px solid var(--border); border-radius: 6px; }
+.multas-fine-card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.multas-fine-card h4 { margin: 0 0 6px; color: #20394c; }
+.multas-fine-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 10px 0; color: var(--muted); font-size: .82rem; }
+.multas-fine-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.multas-fine-actions select { max-width: 260px; padding: 8px; border: 1px solid var(--border); border-radius: 5px; }
+.multas-status-history { margin-top: 10px; color: var(--muted); font-size: .76rem; }
+body.dark-mode .multas-module { color: #e5edf5; }
+body.dark-mode .multas-panel, body.dark-mode .multas-subpanel, body.dark-mode .multas-metric, body.dark-mode .multas-vehicle-card, body.dark-mode .multas-fine-card { background: #172333; color: #e5edf5; border-color: #34465c; }
+body.dark-mode .multas-panel h2, body.dark-mode .multas-panel h3, body.dark-mode .multas-metric strong, body.dark-mode .multas-vehicle-card strong, body.dark-mode .multas-fine-card h4 { color: #e5edf5; }
+body.dark-mode .multas-form input, body.dark-mode .multas-form textarea, body.dark-mode .multas-filters input, body.dark-mode .multas-filters select, body.dark-mode .multas-verification-form input, body.dark-mode .multas-fine-actions select { background: #0f1926; color: #e5edf5; border-color: #34465c; }
+body.dark-mode .multas-secondary-button, body.dark-mode .multas-back-button { background: #172333; color: #d6e8ff; border-color: #34465c; }
+@media (max-width: 900px) { .multas-metrics, .multas-vehicle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .multas-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .multas-heading, .multas-vehicle-summary { align-items: flex-start; flex-direction: column; } .multas-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .multas-detail-grid, .multas-form { grid-template-columns: 1fr; } .multas-form-wide, .multas-form-actions { grid-column: auto; } .multas-vehicle-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .multas-panel { padding: 12px; } }
 body > .logo-container {
     top: 20px !important;
 	right: 24px !important;
