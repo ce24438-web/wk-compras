@@ -123,10 +123,11 @@
         const unpaidFines = getVehicleFines(vehicle.id).filter(fine => fine.status !== 'Pago');
         const overdue = unpaidFines.some(fine => daysUntil(fine.due_date) < 0);
         const verificationNeeded = isStale(vehicle.id);
-        const statusClassName = overdue ? 'has-overdue' : verificationNeeded ? 'needs-check' : '';
-        const statusLabel = overdue ? 'Multa vencida' : verificationNeeded ? 'Verificação necessária' : 'Em dia';
-        const statusBadge = overdue ? 'overdue' : verificationNeeded ? 'pending' : 'paid';
-        return `<button type="button" class="multas-vehicle-card ${statusClassName}" data-open-vehicle="${escapeHtml(vehicle.id)}"><span class="multas-vehicle-category">${vehicle.category === 'CAVALO' ? 'CAVALO' : 'CARRETA'}</span><strong>${escapeHtml(vehicle.plate)}</strong><span class="multas-vehicle-meta"><span>${check ? `Última verificação: ${formatDate(check.verified_on)}` : 'Sem verificação registrada'}</span><span>${unpaidFines.length} multa(s) pendente(s)</span></span><span class="multas-badge ${statusBadge}">${statusLabel}</span></button>`;
+        const statusClassName = overdue ? 'has-overdue' : verificationNeeded || unpaidFines.length ? 'needs-check' : '';
+        const statusLabel = overdue ? 'Multa vencida' : verificationNeeded ? 'Verificação necessária' : unpaidFines.length ? `${unpaidFines.length} multa(s) pendente(s)` : 'Em dia';
+        const statusBadge = overdue ? 'overdue' : verificationNeeded || unpaidFines.length ? 'pending' : 'paid';
+        const verificationLabel = check ? `${check.no_fines_found ? 'Sem multas' : 'Última verificação'}: ${formatDate(check.verified_on)}` : 'Sem verificação registrada';
+        return `<button type="button" class="multas-vehicle-card ${statusClassName}" data-open-vehicle="${escapeHtml(vehicle.id)}"><span class="multas-vehicle-category">${vehicle.category === 'CAVALO' ? 'CAVALO' : 'CARRETA'}</span><strong>${escapeHtml(vehicle.plate)}</strong><span class="multas-vehicle-meta"><span>${verificationLabel}</span><span>${unpaidFines.length} multa(s) pendente(s)</span></span><span class="multas-badge ${statusBadge}">${statusLabel}</span></button>`;
       }).join('')}</div></section>`;
     }).join('');
   }
@@ -141,10 +142,14 @@
     const vehicle = getVehicle(state.selectedVehicleId);
     if (!vehicle) return;
     const check = latestVerification(vehicle.id);
-    document.getElementById('multasVehicleSummary').innerHTML = `<div class="multas-vehicle-summary"><div><span class="multas-overline">${vehicle.category === 'CAVALO' ? 'CAVALO' : 'CARRETA'}</span><h2>${escapeHtml(vehicle.plate)}</h2></div><span class="multas-badge ${isStale(vehicle.id) ? 'pending' : 'paid'}">${isStale(vehicle.id) ? 'Verificação necessária (30+ dias)' : `Última verificação: ${formatDate(check?.verified_on)}`}</span></div>`;
+    const verificationNeeded = isStale(vehicle.id);
+    const hasUnpaidFines = getVehicleFines(vehicle.id).some(fine => fine.status !== 'Pago');
+    const noFinesConfirmed = Boolean(check && !verificationNeeded && !hasUnpaidFines);
+    const summaryStatus = verificationNeeded ? 'Verificação necessária (30+ dias)' : noFinesConfirmed ? `Em dia · ${formatDate(check.verified_on)}` : `Última verificação: ${formatDate(check?.verified_on)}`;
+    document.getElementById('multasVehicleSummary').innerHTML = `<div class="multas-vehicle-summary"><div><span class="multas-overline">${vehicle.category === 'CAVALO' ? 'CAVALO' : 'CARRETA'}</span><h2>${escapeHtml(vehicle.plate)}</h2></div><span class="multas-badge ${verificationNeeded ? 'pending' : noFinesConfirmed ? 'paid' : 'requested'}">${summaryStatus}</span></div>`;
     const vehicleHistory = state.verifications.filter(item => item.vehicle_id === vehicle.id);
     document.getElementById('multasVerificationHistory').innerHTML = vehicleHistory.length
-      ? `<div class="multas-history-list">${vehicleHistory.map(item => `<span class="multas-history-date">${formatDate(item.verified_on)}</span>`).join('')}</div>`
+      ? `<div class="multas-history-list">${vehicleHistory.map(item => `<span class="multas-history-date">${formatDate(item.verified_on)}${item.no_fines_found ? ' · Nenhuma multa encontrada' : ''}</span>`).join('')}</div>`
       : '<p class="multas-empty">Nenhuma verificação registrada.</p>';
     const dateInput = document.getElementById('multasVerificationDate');
     if (dateInput && !dateInput.value) dateInput.value = today();
@@ -213,12 +218,37 @@
     render();
   }
 
-  async function saveVerification() {
+  async function saveVerification(noFinesFound = false) {
     const date = document.getElementById('multasVerificationDate').value;
     if (!date || !state.selectedVehicleId) return showMessage('Informe a data consultada.', true);
-    const { error } = await client.from('fleet_fine_verifications').insert({ vehicle_id: state.selectedVehicleId, verified_on: date });
-    if (error) return showMessage(`Não foi possível registrar: ${error.message}`, true);
-    showMessage('Verificação registrada no histórico.');
+    const hasUnpaidFines = getVehicleFines(state.selectedVehicleId).some(fine => fine.status !== 'Pago');
+    if (noFinesFound && hasUnpaidFines) {
+      return showMessage('Esta placa tem multa(s) não paga(s) cadastrada(s). Regularize ou confira os registros antes de marcá-la sem pendências.', true);
+    }
+    const verification = {
+      vehicle_id: state.selectedVehicleId,
+      verified_on: date
+    };
+    if (noFinesFound) verification.no_fines_found = true;
+    let { error } = await client.from('fleet_fine_verifications').insert(verification);
+    let explicitOutcomeStored = true;
+    if (noFinesFound && error && ['42703', 'PGRST204'].includes(error.code) && error.message.includes('no_fines_found')) {
+      const fallback = await client.from('fleet_fine_verifications').insert({
+        vehicle_id: state.selectedVehicleId,
+        verified_on: date
+      });
+      error = fallback.error;
+      explicitOutcomeStored = false;
+    }
+    if (error) {
+      return showMessage(`Não foi possível registrar: ${error.message}`, true);
+    }
+    const successMessage = noFinesFound
+      ? explicitOutcomeStored
+        ? 'Verificação registrada: placa Em dia, sem multas pendentes.'
+        : 'Verificação registrada e placa Em dia. Reaplique a migration para guardar também o resultado detalhado no histórico.'
+      : 'Verificação registrada no histórico.';
+    showMessage(successMessage);
     await loadRows();
   }
 
@@ -335,5 +365,6 @@
   window.abrirVeiculoMultas = openVehicle;
   window.fecharDetalheVeiculo = closeVehicle;
   window.registrarVerificacaoMultas = saveVerification;
+  window.registrarVerificacaoSemMultas = () => saveVerification(true);
   window.addEventListener('DOMContentLoaded', init);
 })();

@@ -12,9 +12,13 @@ create table if not exists public.fleet_fine_verifications (
   id uuid primary key default gen_random_uuid(),
   vehicle_id uuid not null references public.fleet_vehicles (id) on delete cascade,
   verified_on date not null,
+  no_fines_found boolean not null default false,
   created_at timestamptz not null default now(),
   created_by uuid references auth.users (id) on delete set null default auth.uid()
 );
+
+alter table public.fleet_fine_verifications
+  add column if not exists no_fines_found boolean not null default false;
 
 create table if not exists public.fleet_traffic_fines (
   id uuid primary key default gen_random_uuid(),
