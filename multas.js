@@ -1,7 +1,7 @@
 (function () {
   const client = window.WK_SUPABASE_CLIENT;
   const bucketName = 'fleet-fine-pdfs';
-  const staleDays = 30;
+  const staleDays = 15;
   const statuses = [
     'Pendente',
     'Aguardando solicitação ao Financeiro',
@@ -32,7 +32,7 @@
   }
   function isStale(vehicleId) {
     const latest = latestVerification(vehicleId);
-    return !latest || daysUntil(latest.verified_on) < -staleDays;
+    return !latest || daysUntil(latest.verified_on) <= -staleDays;
   }
   function dueClass(fine) {
     if (fine.status === 'Pago') return 'paid';
@@ -145,7 +145,7 @@
     const verificationNeeded = isStale(vehicle.id);
     const hasUnpaidFines = getVehicleFines(vehicle.id).some(fine => fine.status !== 'Pago');
     const noFinesConfirmed = Boolean(check && !verificationNeeded && !hasUnpaidFines);
-    const summaryStatus = verificationNeeded ? 'Verificação necessária (30+ dias)' : noFinesConfirmed ? `Em dia · ${formatDate(check.verified_on)}` : `Última verificação: ${formatDate(check?.verified_on)}`;
+    const summaryStatus = verificationNeeded ? 'Verificação necessária (15+ dias)' : noFinesConfirmed ? `Em dia · ${formatDate(check.verified_on)}` : `Última verificação: ${formatDate(check?.verified_on)}`;
     document.getElementById('multasVehicleSummary').innerHTML = `<div class="multas-vehicle-summary"><div><span class="multas-overline">${vehicle.category === 'CAVALO' ? 'CAVALO' : 'CARRETA'}</span><h2>${escapeHtml(vehicle.plate)}</h2></div><span class="multas-badge ${verificationNeeded ? 'pending' : noFinesConfirmed ? 'paid' : 'requested'}">${summaryStatus}</span></div>`;
     const vehicleHistory = state.verifications.filter(item => item.vehicle_id === vehicle.id);
     document.getElementById('multasVerificationHistory').innerHTML = vehicleHistory.length
