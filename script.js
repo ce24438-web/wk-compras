@@ -39,6 +39,10 @@ const MOTORISTA_ALIASES = {
 	'santana': {
 		nome: 'WANDERSON SANTANA DE OLIVEIRA',
 		cpf: '023.442.811-26'
+	},
+	'gilmargomesdasilva': {
+		nome: 'GILMAR GOMES DA SILVA',
+		cpf: '778.404.532-87'
 	}
 };
 
