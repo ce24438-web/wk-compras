@@ -72,6 +72,18 @@ function normalizeLookupText(value) {
 		.replace(/[^a-z0-9]+/g, '');
 }
 
+function normalizeProductCode(value) {
+	const original = String(value || '').trim();
+	const normalized = normalizeLookupText(original);
+	if (!normalized) return '';
+	if (normalized === 'gad' || normalized.includes('gasolinaaditivada')) return 'GAD';
+	if (normalized === 'gc' || normalized.includes('gasolinacomum')) return 'GC';
+	if (normalized.includes('etanol')) return 'ETANOL';
+	if (normalized.includes('s500')) return 'S-500';
+	if (normalized.includes('s10')) return 'S-10';
+	return original;
+}
+
 function getKnownUnitCnpj(unidade) {
 	const normalizedUnidade = normalizeLookupText(unidade);
 	if (!normalizedUnidade) return '';
@@ -513,8 +525,8 @@ class WKComprasPersistenceController {
 		if (!raw) return;
 		try {
 			const state = JSON.parse(raw);
-			if (Array.isArray(state.entries)) entries = state.entries.map(entry => ({ etiqueta: '', ...entry }));
-			if (Array.isArray(state.boletos)) boletos = state.boletos.map(boleto => ({ etiqueta: '', selected: Boolean(boleto.selected), faturado: Boolean(boleto.faturado), ...boleto }));
+			if (Array.isArray(state.entries)) entries = state.entries.map(entry => ({ etiqueta: '', ...entry, produto: normalizeProductCode(entry.produto) }));
+			if (Array.isArray(state.boletos)) boletos = state.boletos.map(boleto => ({ etiqueta: '', selected: Boolean(boleto.selected), faturado: Boolean(boleto.faturado), ...boleto, produto: normalizeProductCode(boleto.produto) }));
 			if (Array.isArray(state.creditos)) creditos = state.creditos.map(item => ({ etiqueta: '', selected: Boolean(item.selected), valorPago: '0', ...item }));
 			if (Array.isArray(state.preenchimentoHeaders)) preenchimentoHeaders = state.preenchimentoHeaders;
 			if (Array.isArray(state.preenchimentoRows)) preenchimentoRows = state.preenchimentoRows;
@@ -588,7 +600,7 @@ function mapEntryRowToLocal(row) {
 		data: String(row.data || ''),
 		distribuidora: String(row.distribuidora || ''),
 		motorista: String(row.motorista || ''),
-		produto: String(row.produto || ''),
+		produto: normalizeProductCode(row.produto),
 		volumeNorm: _normalizeDecimalString(String(row.volume_m3 ?? '0')),
 		litrosStr: _normalizeDecimalString(String(row.litros ?? '0')),
 		valorNorm: _normalizeDecimalString(String(row.valor_litro ?? '0')),
@@ -612,7 +624,7 @@ function mapBoletoRowToLocal(row) {
 		data: String(row.data || ''),
 		distribuidora: String(row.distribuidora || ''),
 		motorista: String(row.motorista || ''),
-		produto: String(row.produto || ''),
+		produto: normalizeProductCode(row.produto),
 		volumeNorm: _normalizeDecimalString(String(row.volume_m3 ?? '0')),
 		litrosStr: _normalizeDecimalString(String(row.litros ?? '0')),
 		valorNorm: _normalizeDecimalString(String(row.valor_litro ?? '0')),
@@ -2180,7 +2192,7 @@ function adicionarCargaComDados(unidade, data, etiqueta, distribuidora, motorist
 		data: String(data),
 		distribuidora: String(distribuidora),
 		motorista: String(motorista || ''),
-		produto: String(produto),
+		produto: normalizeProductCode(produto),
 		volumeNorm,
 		litrosStr,
 		valorNorm,
@@ -2228,7 +2240,7 @@ function adicionarCargaBoleto() {
 		data: String(data || ''),
 		distribuidora: String(distribuidora),
 		motorista: String(motorista || ''),
-		produto: String(produto),
+		produto: normalizeProductCode(produto),
 		selected: false,
 		volumeNorm,
 		litrosStr,
@@ -2671,11 +2683,10 @@ function atualizarOpcoesFiltrosPreenchimento() {
 		'REGIONAL',
 		'REGIONAL DERIVADOS',
 		'JARAGUA',
-		'JATAI',
+		'BM JATAI',
 		'CATALAO',
 		'GOIANESIA',
 		'KBW',
-		'WK 14',
 		'QUERENCIA',
 		'QUERENCIA MT'
 	];

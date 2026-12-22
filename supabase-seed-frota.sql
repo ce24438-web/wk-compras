@@ -2,8 +2,21 @@
 -- Execute depois de supabase-schema.sql e supabase-policies.sql.
 -- Insere apenas registros ausentes e preserva os demais registros da frota.
 
-insert into public.frota (categoria, veiculo, carreta_1, carreta_2, motorista_nome, motorista_cpf)
-select seed.categoria, seed.veiculo, seed.carreta_1, seed.carreta_2, seed.motorista_nome, seed.motorista_cpf
+insert into public.frota (
+  categoria,
+  veiculo,
+  carreta_1,
+  carreta_2,
+  motorista_nome,
+  motorista_cpf
+)
+select
+  seed.categoria,
+  seed.veiculo,
+  seed.carreta_1,
+  seed.carreta_2,
+  seed.motorista_nome,
+  seed.motorista_cpf
 from (values
   ('FROTA', 'RCG-1D77', 'RCK-6D47', 'RCK-6D77', 'CAIO MORENNO DA SILVA', '923.950.071-53'),
   ('FROTA', 'RCK-5F30', 'RCD-9D02', 'RCD-9D12', 'ISMAEL RODRIGUES DA SILVA', '438.404.501-87'),
@@ -39,4 +52,28 @@ where not exists (
     and existing.carreta_2 is not distinct from seed.carreta_2
     and existing.motorista_nome is not distinct from seed.motorista_nome
     and existing.motorista_cpf is not distinct from seed.motorista_cpf
+);
+
+insert into public.frota (
+  categoria,
+  motorista_nome,
+  motorista_cpf,
+  motorista_data_nascimento,
+  motorista_categoria_cnh,
+  motorista_validade_cnh,
+  motorista_numero_registro
+)
+select
+  'FROTA',
+  'JOSE APARECIDO FERREIRA LOPES',
+  '000.350.741-67',
+  date '1981-06-22',
+  'AE',
+  date '2034-03-18',
+  '03832069346'
+where not exists (
+  select 1
+  from public.frota
+  where motorista_cpf = '000.350.741-67'
+     or motorista_nome = 'JOSE APARECIDO FERREIRA LOPES'
 );
